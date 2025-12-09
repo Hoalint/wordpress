@@ -17,7 +17,7 @@ services:
   wordpress:
     depends_on:
       - db
-    image: wordpress:5.1.1-fpm-alpine
+    image: wordpress:php8.4-fpm-alpine
     container_name: wordpress
     restart: unless-stopped
     env_file: .env
@@ -55,7 +55,7 @@ services:
     volumes:
       - certbot-etc:/etc/letsencrypt
       - wordpress:/var/www/html
-    command: certonly --webroot --webroot-path=/var/www/html --email 649737631@qq.com --agree-tos --no-eff-email --force-renewal -d haokirakira.top -d www.haokirakira.top
+    command: certonly --webroot --webroot-path=/var/www/html --email hliu6497@gmail.com --agree-tos --no-eff-email --force-renewal -d haokirakira.top -d www.haokirakira.top
 
 volumes:
   certbot-etc:
