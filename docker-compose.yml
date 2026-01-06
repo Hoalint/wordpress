@@ -50,12 +50,30 @@ services:
   certbot:
     depends_on:
       - webserver
-    image: certbot/certbot
+    image: certbot/certbot:v5.2.2
     container_name: certbot
     volumes:
       - certbot-etc:/etc/letsencrypt
       - wordpress:/var/www/html
-    command: certonly --webroot --webroot-path=/var/www/html --email hliu6497@gmail.com --agree-tos --no-eff-email --force-renewal -d haokirakira.top -d www.haokirakira.top
+    command: certonly --webroot --webroot-path=/var/www/html --email hliu6497@gmail.com --agree-tos --no-eff-email --staging -d haokirakira.top -d www.haokirakira.top
+
+  node-exporter:
+    image: prom/node-exporter:v1.10.0
+    container_name: node-exporter
+    restart: unless-stopped
+    ports:
+      - "9100:9100"  # 暴露node_exporter端口
+    volumes:
+      - /proc:/host/proc:ro  # 挂载系统信息
+      - /sys:/host/sys:ro
+      - /:/rootfs:ro
+    command:
+      - '--path.procfs=/host/proc'
+      - '--path.rootfs=/rootfs'
+      - '--path.sysfs=/host/sys'
+      - '--collector.filesystem.mount-points-exclude=^/(sys|proc|dev|host|etc)($$|/)'
+    networks:
+      - app-network  # 使用现有网络
 
 volumes:
   certbot-etc:
