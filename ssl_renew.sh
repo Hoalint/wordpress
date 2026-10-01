@@ -1,11 +1,11 @@
 #!/bin/bash
 # 名称：SSL证书自动续期脚本
 # 部署：sudo crontab -e
-# 定时：0 12 * * * /root/wordpress/ssl_renew.sh >> /var/log/ssl_renew.log 2>&1
+# 定时：0 12 * * * /home/haolint/wordpress/ssl_renew.sh >> /var/log/ssl_renew.log 2>&1
 # tail -100 /var/log/ssl_renew.log
 
 # 切换到工作目录（这里假设你的docker-compose.yml在此目录）
-cd /root/wordpress || exit 1
+cd /home/haolint/wordpress || exit 1
 
 # 使用绝对路径的docker compose命令（通过`which`命令查找你的路径）
 DOCKER="/usr/bin/docker"
