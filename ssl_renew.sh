@@ -1,6 +1,6 @@
 #!/bin/bash
 # 名称：SSL证书自动续期脚本
-# 部署：sudo crontab -e
+# 部署：sudo crontab -e （用root身份运行，文件放在/home/haolint/ 方便管理）
 # 定时：0 12 * * * /home/haolint/wordpress/ssl_renew.sh >> /var/log/ssl_renew.log 2>&1
 # tail -100 /var/log/ssl_renew.log
 
