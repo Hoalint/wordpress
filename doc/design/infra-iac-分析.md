@@ -21,13 +21,13 @@
 
 ## 仓库概况
 
-| 项 | 内容 |
-|---|---|
-| 定位 | 面向**成人行业**（规避 VPS BAN 风险）的 headless WordPress 基础设施 |
-| 技术栈 | Nginx + WordPress(headless) + PostgreSQL(+PG4WP) + Redis(计划) + Certbot + Next.js(外部) |
-| 规模 | 9 个文件，`docker-compose.yml` + 3 个脚本 + nginx conf + init.sql + README + .env.example |
-| Git | **仅 1 个 commit**（`initial commit`） |
-| 目标 | RTO 30 分钟 / RPO 24 小时 |
+| 项          | 内容                                                                                          |
+| ---------- | ------------------------------------------------------------------------------------------- |
+| 定位         | 面向**成人行业**（规避 VPS BAN 风险）的 headless WordPress 基础设施                                          |
+| 技术栈        | Nginx + WordPress(headless) + PostgreSQL(+PG4WP) + Redis(计划) + Certbot + Next.js(外部)        |
+| 规模         | 9 个文件，`docker-compose.yml` + 3 个脚本 + nginx conf + init.sql + README + .env.example          |
+| Git        | **仅 1 个 commit**（`initial commit`）                                                          |
+| 目标         | RTO 30 分钟 / RPO 24 小时                                                                       |
 | 声明目标 vs 实际 | README 引用的 3 个"关联仓库"（`../headless-wp`、`../media-pipeline`、`../shift-api`）**均不存在** → 文档比实现完整 |
 
 **架构**（原文 ASCII 图）：Internet → Nginx(反代/SSL 终止) → WordPress(PHP-FPM) → PostgreSQL；前端 Next.js 部署在 Vercel 走 REST API；媒体走 Bunny.net CDN。
@@ -38,12 +38,12 @@
 
 ### 1. 配置层：基础设施即代码 / 可重建 —— ✅ 有可取之处
 
-| 它的做法 | 位置 | 对我们的价值 |
-|---|---|---|
+| 它的做法                                                            | 位置                                      | 对我们的价值                                                             |
+| --------------------------------------------------------------- | --------------------------------------- | ------------------------------------------------------------------ |
 | `.env.example` 模板 + 启动时校验必需变量（`required_vars` 循环 + `${!var:-}`） | `scripts/setup.sh:47-52`、`.env.example` | ⭐ **直接可用**。我们的 `.env` 被 gitignore，但没有 `.env.example`，"从零重建"要凭记忆填变量 |
-| cron 写成 `/etc/cron.d/infra-iac` 独立文件，由 `setup.sh` 生成 | `scripts/setup.sh:161-176` | ⭐⭐ 比手工 `crontab -e` 好：声明式、可版本化、重建时自动恢复。我们目前还是手工步骤 |
-| README 第一屏写死 `RTO: 30分 / RPO: 24時間` | `README.md:15-18` | 符合"RTO 明确"的要求，把它变成文档首屏而非散落各处 |
-| 从零重建的命令块（4 行） | `README.md:81-86` | 重建路径写进 README，而不是只存在于脑子里 |
+| cron 写成 `/etc/cron.d/infra-iac` 独立文件，由 `setup.sh` 生成            | `scripts/setup.sh:161-176`              | ⭐⭐ 比手工 `crontab -e` 好：声明式、可版本化、重建时自动恢复。我们目前还是手工步骤                  |
+| README 第一屏写死 `RTO: 30分 / RPO: 24時間`                             | `README.md:15-18`                       | 符合"RTO 明确"的要求，把它变成文档首屏而非散落各处                                       |
+| 从零重建的命令块（4 行）                                                   | `README.md:81-86`                       | 重建路径写进 README，而不是只存在于脑子里                                           |
 
 **反面教材**：nginx 配置写死 `YOUR_DOMAIN.com`（`nginx/default.conf:22,39,42-43`），而 `.env` 里是 `your-domain.com`（`.env.example:8`，**连字符 vs 下划线**），且**没有任何 envsubst / 模板渲染步骤**。
 → 启示：如果我们在 nginx.conf 里用占位符，**必须选定一种渲染机制**（envsubst 或手工改死二选一），不能两处各写一套。

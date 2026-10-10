@@ -4,7 +4,7 @@
 # 定时：0 12 * * * /home/haolint/wordpress/ssl_renew.sh >> /var/log/ssl_renew.log 2>&1
 # tail -100 /var/log/ssl_renew.log
 
-# 切换到工作目录（这里假设你的docker-compose.yml在此目录）
+# 切换到工作目录（这里假设你的docker-compose.yml在此目录;TODO:改成自动获取）
 cd /home/haolint/wordpress || exit 1
 
 # 使用绝对路径的docker compose命令（通过`which`命令查找你的路径）

@@ -54,7 +54,7 @@ services:
     volumes:
       - certbot-etc:/etc/letsencrypt
       - wordpress:/var/www/html
-    command: certonly --webroot --webroot-path=/var/www/html --email hliu6497@gmail.com --agree-tos --no-eff-email --staging -d haokirakira.top -d www.haokirakira.top
+    command: certonly --webroot --webroot-path=/var/www/html --email hliu6497@gmail.com --agree-tos --no-eff-email --staging -d your_domain -d www.your_domain
 
 #  node-exporter:
 #    image: prom/node-exporter:v1.10.0
