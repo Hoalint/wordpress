@@ -1,123 +1,54 @@
 #!/usr/bin/env bash
+# test.sh -- 测试各种想法和脚本，没问题了再拼接进deploy.sh
+#
+# 用法：
+#   bash scripts/test.sh state      # 只读：打印进入状态的判断依据，随便跑
+#   sudo bash scripts/test.sh install   # 只跑装机器层（会改机器）
 
-# test.sh -- 测试各种想法和脚本
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-log() {
-    # "[等级]" "信息"
-    local level="$1"
-    shift || true
-    printf '[%s] %s\n' "$level" "$*"
-}
+# deploy.sh 末尾有 BASH_SOURCE 守卫，所以 source 进来只加载函数、不触发 main，
+# 这样每一层都能单独驱动 —— 这正是"分层"能落地测试的开关。
+# 注意：set -euo pipefail 只写在 main() 里，source 进来时严格模式是关的，
+# 所以下面的测试入口要自己开一遍，否则测的不是真实条件。
+# shellcheck source=deploy.sh
+source "$SCRIPT_DIR/deploy.sh"
 
-check_root() {
+show_state() {
+    # 只读探测。把每个状态判断的依据都打出来，方便对着看。
+    echo "docker_state    = $(docker_state)"
+    echo "apt_state_ok    = $(apt_state_ok && echo yes || echo no)"
+    echo "network_up      = $(network_up && echo yes || echo no)"
+    echo "provision_state = $(provision_state)"
+
+    if command -v docker >/dev/null 2>&1; then
+        echo "docker_version  = $(docker --version 2>/dev/null)"
+        echo "compose_version = $(docker compose version --short 2>/dev/null || echo '（不可用）')"
+    fi
+
+    # 加 sudo 才有意义：非 root 跑 docker info 会因权限被拒，
+    # 于是明明装好了也会被判成 daemon-down。
     if [[ "$EUID" -ne 0 ]]; then
-        log "error" "需要 root 权限（用 sudo bash scripts/deploy.sh）"
-        return 1
+        echo
+        echo "提示：当前不是 root，docker 相关的判断可能不准（docker info 会被权限拒）"
     fi
-    log "ok" "root 权限"
-    return 0
-}
-
-
-check_os() {    
-    if [[ ! -r /etc/os-release ]]; then
-        log "error" "读不到 /etc/os-release，无法确认系统"
-        return 1
-    fi
-    # shellcheck disable=SC1091
-    . /etc/os-release
-
-    if [[ "${ID:-}" != "ubuntu" ]]; then
-        log "error" "当前是 ${PRETTY_NAME:-未知系统}；本脚本只在 Ubuntu 上测过"
-        return 1
-    fi
-
-    # 只看大版本：22.04 / 24.04 都放行，低于 22 的不放行
-    local major="${VERSION_ID:-0}"
-    major="${major%%.*}"
-    if (( major < 22 )); then
-        log "error" "Ubuntu ${VERSION_ID} 低于 22.04，没测过"
-        return 1
-    fi
-
-    log "ok" "${PRETTY_NAME}"
-    return 0
-}
-
-check_disk() {
-    local avail_kb need_gb=5
-    avail_kb="$(df -Pk / | awk 'NR==2 {print $4}')"
-
-    if (( avail_kb < need_gb * 1024 * 1024 )); then
-        log "error" "根分区只剩 $(( avail_kb / 1024 / 1024 )) GB，建议至少 ${need_gb} GB"
-        return 1
-    fi
-
-    log "ok" "磁盘可用 $(( avail_kb / 1024 / 1024 )) GB"
-    return 0
-}
-
-check_email() {
-    if [[ -z "${EMAIL:-}" ]]; then
-        log "error" "请准备邮箱"
-        return 1
-    fi
-    log "ok" "您的邮箱是$DOMAIN，请留意消息"
-    return 0
-}
-
-check_domain_dns() {
-    # 无域名模式，跳过
-    if [[ -z "${DOMAIN:-}" ]]; then
-        return 0
-    fi
-
-    local resolved
-    resolved="$(getent hosts "$DOMAIN" 2>/dev/null | awk '{print $1; exit}')"
-    if [[ -z "$resolved" ]]; then
-        log "error" "$DOMAIN 解析不出 IP —— 先去 DNS 加一条 A 记录指向本机"
-        return 1
-    fi
-
-    # 查本机公网 IP（用第三方回显服务，可替换）
-    local public_ip
-    public_ip="$(curl -fsS --max-time 5 https://api.ipify.org 2>/dev/null || true)"
-    if [[ -z "$public_ip" ]]; then
-        log "warn" "$DOMAIN → ${resolved}（本机公网 IP 没查到，跳过比对）"
-        return 0
-    fi
-    if [[ "$resolved" != "$public_ip" ]]; then
-        log "error" "$DOMAIN 解析到 ${resolved}，本机公网 IP 是 ${public_ip} —— 对不上"
-        return 1
-    fi
-
-    log "ok" "$DOMAIN → ${public_ip}"
-    return 0
-}
-
-check_prerequisites() {
-    local failed=0
-    check_root       || failed=$((failed + 1))
-    check_os         || failed=$((failed + 1))
-    check_disk       || failed=$((failed + 1))
-    check_email      || failed=$((failed + 1))
-    check_domain_dns || failed=$((failed + 1))
-
-    if (( failed > 0 )); then
-        log "info" "体检发现 ${failed} 个阻塞问题，请处理后重试"
-        return 1
-    fi
-    log "ok" "体检通过"
-    return 0
 }
 
 main() {
-    set -euo pipefail 
-    check_prerequisites
+    set -euo pipefail
+
+    case "${1:-state}" in
+        state)   show_state ;;
+        install) install_docker ;;
+        *)
+            echo "用法：$0 {state|install}" >&2
+            exit 2
+            ;;
+    esac
 }
 
-
-
 if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
+    set -euo pipefail
+    SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
     main "$@"
 fi

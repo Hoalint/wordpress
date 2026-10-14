@@ -23,7 +23,8 @@
 		- [ ] nginx 80 块做成两种形态：有域名=跳转 / 无域名=提供内容
 		- [ ] 无域名时不启用 certbot、不装 cron（没证书可续）
 		- [ ] [[deploy-for-users]] 里提醒风险：纯 HTTP、不适合正式站、换域名要迁移数据
-
+- [ ] get_status.sh 
+	- [ ] 帮助不懂命令行的用户迅速了解情况
 - [ ] restore.sh（尚未创建）
 	- [ ] 负责「无域名 → 有域名」的迁移
 	- [ ] 更新 wp_options 的 siteurl / home
