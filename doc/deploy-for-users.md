@@ -20,7 +20,7 @@
 
 **TBD** 
 
-命令：`git clone __ && cd __ && DOMAIN=example.com EMAIL=you@example.com && bash deploy.sh`  
+命令：`git clone __ && cd __ && sudo DOMAIN=example.com EMAIL=you@example.com bash deploy.sh`  
 	没有域名时 ：`git clone __ && cd __ && EMAIL=you@example.com bash deploy.sh`
 	
 期望结果：脚本提示成功，类似“网站已成功部署！下一步：浏览器导航栏输入您的域名或IP即可进入初始化页面！”。
