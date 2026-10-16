@@ -249,6 +249,26 @@ provision_state() {
     docker_state
 }
 
+show_state() {
+    # 只读探测。把每个状态判断的依据都打出来，方便对着看。
+    echo "docker_state    = $(docker_state)"
+    echo "apt_state_ok    = $(apt_state_ok && echo yes || echo no)"
+    echo "network_up      = $(network_up && echo yes || echo no)"
+    echo "provision_state = $(provision_state)"
+
+    if command -v docker >/dev/null 2>&1; then
+        echo "docker_version  = $(docker --version 2>/dev/null)"
+        echo "compose_version = $(docker compose version --short 2>/dev/null || echo '（不可用）')"
+    fi
+
+    # 加 sudo 才有意义：非 root 跑 docker info 会因权限被拒，
+    # 于是明明装好了也会被判成 daemon-down。
+    if [[ "$EUID" -ne 0 ]]; then
+        echo
+        echo "提示：当前不是 root，docker 相关的判断可能不准（docker info 会被权限拒）"
+    fi
+}
+
 choose_docker_repo() {
     # 选一个能用的 docker apt 源。返回数据（URL）走 stdout，只回退一次。
     # 候选放进数组、第一个活的胜出：将来要加第三个源不用改逻辑。
@@ -455,7 +475,6 @@ verify_docker_layer() {
 # ---- 本层入口 --------------------------------------------------------------
 
 install_docker() {
-    # 契约见 scripts/test.sh 顶部注释：
     #   初始状态：无docker / 有docker / 上次安装到一半退出
     #   结束状态：docker compose 命令正常运行
     #   边界：保证幂等性，不管执行多少次最后状态要相同
