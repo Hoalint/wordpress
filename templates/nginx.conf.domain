@@ -1,4 +1,4 @@
-# wordpress/nginx-conf/nginx.conf
+# ~/wordpress/nginx-conf/nginx.conf
 server {
 	listen 80;
 	listen [::]:80;

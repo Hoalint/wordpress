@@ -20,10 +20,20 @@
 #                             # *如果之前没有拿到域名就停在这一步
 #   操作：certbot webroot 签发真证书到 /etc/letsencrypt/live/
 #   操作：用 certbot 的 --deploy-hook 把真证书拷到 nginx 读取的路径
-#   reload，证书问题解决。
+#   reload，证书问题解决
 
+。
+# test data
+load_testdata(){
+    export DOMAIN="your_domain.com"
+    export EMAIL="your@email.com"
+    export MYSQL_ROOT_PASSWORD="your_root_password"
+    export MYSQL_USER="your_wordpress_database_user"
+    export MYSQL_PASSWORD="your_wordpress_database_password"
+}
+
+# "[等级]" "信息"
 log() {
-    # "[等级]" "信息"
     local level="$1"
     shift || true
     printf '[%s] %s\n' "$level" "$*"
@@ -77,15 +87,36 @@ check_disk() {
     return 0
 }
 
-check_email() {
-    # (sudo) EMAIL=you@example.com bash scripts/test.sh
-    if [[ -z "${EMAIL:-}" ]]; then
-        log "info" "请准备邮箱"
+check_domain_email() {
+    # (sudo) DOMAIN=your_domain.com EMAIL=you@example.com bash scripts/test.sh
+    if [[ -n "${DOMAIN:-}" && -z "${EMAIL:-}" ]]; then
+        log "error" "设置了 DOMAIN 就必须同时设置 EMAIL"
         return 1
     fi
-    log "ok" "您的邮箱是$EMAIL，请留意消息"
+    log "ok" "您的域名是$DOMAIN，邮箱是$EMAIL，请留意消息"
     return 0
 }
+
+check_docker() {
+    if ! command -v docker >/dev/null 2>&1; then
+        log warn "没装 docker"
+        return 1
+    fi
+    if ! docker compose version >/dev/null 2>&1; then
+        log error "docker 装了，但 docker compose 不能用（缺 compose 插件）"
+        return 1
+    fi
+    if ! docker info >/dev/null 2>&1; then
+        log error "docker 守护进程没在跑"
+        return 1
+    fi
+
+    local ver
+    ver="$(docker compose version --short 2>/dev/null || true)"
+    log ok "docker compose ${ver:-就绪}"
+    return 0
+}
+
 
 # TODO_test:要绑域名
 check_domain_dns() {
@@ -120,11 +151,11 @@ check_domain_dns() {
 # 检查用户准备的环境条件
 require_prerequisites() {
     local failed=0
-    check_root       || failed=$((failed + 1))
-    check_os         || failed=$((failed + 1))
-    check_disk       || failed=$((failed + 1))
-    # check_email      || failed=$((failed + 1))
-    # check_domain_dns || failed=$((failed + 1))
+    check_root         || failed=$((failed + 1))
+    check_os           || failed=$((failed + 1))
+    check_disk         || failed=$((failed + 1))
+    # check_domain_email || failed=$((failed + 1))
+    # check_domain_dns   || failed=$((failed + 1))
     # check_network # haolint:vultr的服务器，应该不会有网络问题
     if (( failed > 0 )); then
         log "info" "体检发现 ${failed} 个阻塞问题，请处理后重试"
@@ -193,18 +224,82 @@ EOF
     apt update ;
 }
 
-# 装机器层 以后 ufw、建目录加在这里
+# 使用envsubst渲染模板，原子替换
+render_template() {
+    local src="$1" dst="$2" vars="${3-}" tmp
+
+    if ! command -v envsubst >/dev/null 2>&1; then
+        apt update
+        apt-get install -y gettext-base
+    fi
+
+    # 默认只替换 DOMAIN，保持向后兼容
+    if [[ -z "$vars" ]]; then
+        vars='${DOMAIN}'
+    fi
+    # 临时文件放在目标同目录 → 下面的 mv 是原子替换，不会跨文件系统
+    tmp="$(mktemp "${dst}.XXXXXX")" || return 1
+    if ! envsubst "$vars" < "$src" > "$tmp"; then
+        rm -f "$tmp"
+        log "error" "渲染失败：$src"
+        return 1
+    fi
+    chmod 0644 "$tmp"
+    mv -f "$tmp" "$dst"
+
+    # 兜底：模板里变量名写错了会剩下 ${...}，趁早发现
+    if grep -qF '${' "$dst"; then
+        log "errcheck_domain_dnsor" "${dst}里还有未替换的占位符，检查模板变量名"
+        return 1
+    fi
+}
+
+# 从模板生成配置，每次都替换
+generate_configs() {
+    local mode=$1
+    local TEMPLATE_DIR="$PROJECT_DIR/templates"
+    local NGINX_DIR="$PROJECT_DIR/nginx-conf"
+
+    # 处理 nginx.conf
+    render_template "$TEMPLATE_DIR/nginx.conf.$mode" "$NGINX_DIR/nginx.conf" '${DOMAIN}'|| return 1
+
+    # 处理 .env
+    if [[ -e "$PROJECT_DIR/.env" ]]; then
+        log "ok" ".env已存在，保留不动"
+        log "info" "ps:如果想在无域名和有域名之间转换，请创建新实例，自己处理数据迁移"
+        return 0
+    else
+        render_template "$TEMPLATE_DIR/.env-template" "$PROJECT_DIR/.env" '${DOMAIN} ${EMAIL} ${MYSQL_ROOT_PASSWORD} ${MYSQL_USER} ${MYSQL_PASSWORD}'|| return 1
+        log "warn" "已从模板创建 .env，请确认内容"
+    fi
+}
+
+
+# 装机器
 provision_layer() {
-    install_docker
-    apt install -y gettext-base
+    check_docker || install_docker
+    ensure_docker_daemon
+
 }
 
 
 
 main() {
+    # load_testdata
     require_prerequisites
     provision_layer
-    ensure_docker_daemon
+    local mode="no-domain"
+    if [[ -z "${DOMAIN:-}" ]]; then
+        mode="no-domain"
+        # generate_configs $mode
+        # docker compose up -d db wordpress webserver
+    else
+        mode="domain"
+        # check_domain_dns
+        check_domain_email
+        # generate_configs $mode
+        # docker compose up -d db wordpress webserver certbot
+    fi
 
 }
 

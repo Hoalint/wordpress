@@ -15,7 +15,8 @@
 	- [ ] 环境变量渲染路径
 - [ ] nginx-conf/nginx.conf
 	- [ ] 环境变量渲染路径
-- [ ] test.sh 改进测试脚本 #later
+- [ ] test.sh
+	- [ ] 现有的启动命令找不到脚本，得手动运行： bash ~/scripts/test.sh #later
 - [ ] 改进文档管理 #later
 - [ ] deploy.sh
 	`不管用户有没有域名，都要起一个可访问的站`
