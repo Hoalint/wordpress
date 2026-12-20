@@ -1,5 +1,6 @@
-.env
-haokirakira.top/
 .obsidian/
+doc/
+.env
 nginx-conf/nginx.conf
+TODO.md
 

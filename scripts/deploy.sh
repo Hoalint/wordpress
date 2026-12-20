@@ -22,11 +22,10 @@
 #   操作：用 certbot 的 --deploy-hook 把真证书拷到 nginx 读取的路径
 #   reload，证书问题解决
 
-。
 # test data
 load_testdata(){
-    export DOMAIN="your_domain.com"
-    export EMAIL="your@email.com"
+    # export DOMAIN="your_domain.com"
+    # export EMAIL="your@email.com"
     export MYSQL_ROOT_PASSWORD="your_root_password"
     export MYSQL_USER="your_wordpress_database_user"
     export MYSQL_PASSWORD="your_wordpress_database_password"
@@ -93,7 +92,7 @@ check_domain_email() {
         log "error" "设置了 DOMAIN 就必须同时设置 EMAIL"
         return 1
     fi
-    log "ok" "您的域名是$DOMAIN，邮箱是$EMAIL，请留意消息"
+    log "ok" "您的域名是${DOMAIN:-}，邮箱是${EMAIL:-}，请留意消息"
     return 0
 }
 
@@ -209,7 +208,7 @@ install_docker() {
     curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc ;
     chmod a+r /etc/apt/keyrings/docker.asc ;
     # Add the repository to Apt sources:
-    install -m 0755 -d /etc/apt/sources.list.d/docker.list
+    install -m 0755 -d /etc/apt/sources.list.d
     # 总是会覆盖文件，视同幂等
     tee /etc/apt/sources.list.d/docker.sources <<EOF
 Types: deb
@@ -229,8 +228,7 @@ render_template() {
     local src="$1" dst="$2" vars="${3-}" tmp
 
     if ! command -v envsubst >/dev/null 2>&1; then
-        apt update
-        apt-get install -y gettext-base
+        log "error" "缺少依赖gettext-base"
     fi
 
     # 默认只替换 DOMAIN，保持向后兼容
@@ -245,18 +243,18 @@ render_template() {
         return 1
     fi
     chmod 0644 "$tmp"
-    mv -f "$tmp" "$dst"
 
     # 兜底：模板里变量名写错了会剩下 ${...}，趁早发现
     if grep -qF '${' "$dst"; then
-        log "errcheck_domain_dnsor" "${dst}里还有未替换的占位符，检查模板变量名"
+        log "error" "${dst}里还有未替换的占位符，检查模板变量名"
         return 1
     fi
+    mv -f "$tmp" "$dst"
 }
 
 # 从模板生成配置，每次都替换
 generate_configs() {
-    local mode=$1
+    local mode="${1:-no-domain}"
     local TEMPLATE_DIR="$PROJECT_DIR/templates"
     local NGINX_DIR="$PROJECT_DIR/nginx-conf"
 
@@ -270,6 +268,8 @@ generate_configs() {
         return 0
     else
         render_template "$TEMPLATE_DIR/.env-template" "$PROJECT_DIR/.env" '${DOMAIN} ${EMAIL} ${MYSQL_ROOT_PASSWORD} ${MYSQL_USER} ${MYSQL_PASSWORD}'|| return 1
+        # TODO_test:不太清楚怎么设置环境变量的权限
+        install -m 0600 "$PROJECT_DIR/.env"
         log "warn" "已从模板创建 .env，请确认内容"
     fi
 }
@@ -279,20 +279,24 @@ generate_configs() {
 provision_layer() {
     check_docker || install_docker
     ensure_docker_daemon
+    apt-get install -y gettext-base
 
 }
 
 
 
 main() {
-    # load_testdata
+    SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+    PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
+    load_testdata
     require_prerequisites
     provision_layer
     local mode="no-domain"
     if [[ -z "${DOMAIN:-}" ]]; then
         mode="no-domain"
-        # generate_configs $mode
-        # docker compose up -d db wordpress webserver
+        generate_configs $mode
+        # docker 会无视ufw，目前不用管防火墙
+        docker compose up -d db wordpress webserver
     else
         mode="domain"
         # check_domain_dns
