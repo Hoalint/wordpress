@@ -269,7 +269,7 @@ generate_configs() {
     else
         render_template "$TEMPLATE_DIR/.env-template" "$PROJECT_DIR/.env" '${DOMAIN} ${EMAIL} ${MYSQL_ROOT_PASSWORD} ${MYSQL_USER} ${MYSQL_PASSWORD}'|| return 1
         # TODO_test:不太清楚怎么设置环境变量的权限
-        install -m 0600 "$PROJECT_DIR/.env"
+        chmod 0600 "$PROJECT_DIR/.env"
         log "warn" "已从模板创建 .env，请确认内容"
     fi
 }
